@@ -1,0 +1,14 @@
+# Machine-local credentials, keys, exports and recordings
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+*.p12
+*.pfx
+*.jks
+*.keytab
+.tsh/
+realm-export.json
+*-users-*.json
+recordings/

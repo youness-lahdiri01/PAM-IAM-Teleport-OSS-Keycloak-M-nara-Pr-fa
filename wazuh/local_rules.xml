@@ -1,0 +1,15 @@
+<group name="local,teleport_lab,">
+  <rule id="110570" level="3">
+    <decoded_as>json</decoded_as>
+    <field name="event" type="pcre2">^db\.session\.start$</field>
+    <field name="code" type="pcre2">^TDB00I$</field>
+    <description>Teleport database session started.</description>
+  </rule>
+
+  <rule id="110571" level="5">
+    <decoded_as>json</decoded_as>
+    <field name="event" type="pcre2">^db\.session\.start$</field>
+    <field name="code" type="pcre2">^TDB00W$</field>
+    <description>Teleport database session denied.</description>
+  </rule>
+</group>

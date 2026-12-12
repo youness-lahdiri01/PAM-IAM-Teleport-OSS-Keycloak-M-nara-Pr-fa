@@ -1,0 +1,2 @@
+{"time":"2025-03-10T12:00:00Z","uid":"00000000-0000-4000-8000-000000000001","event":"db.session.start","code":"TDB00I","user":"demo-db-admin","db_service":"lab-postgres","db_protocol":"postgres","db_user":"lab_reader","db_name":"inventory_lab","success":true}
+{"time":"2025-03-10T12:01:00Z","uid":"00000000-0000-4000-8000-000000000002","event":"db.session.start","code":"TDB00W","user":"demo-helpdesk","db_service":"lab-postgres","db_protocol":"postgres","db_user":"lab_reader","db_name":"inventory_lab","success":false}

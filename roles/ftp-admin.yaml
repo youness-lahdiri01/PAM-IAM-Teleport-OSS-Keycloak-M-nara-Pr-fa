@@ -1,0 +1,9 @@
+kind: role
+version: v7
+metadata:
+  name: ftp-admin
+spec:
+  allow:
+    logins: [ftpadmin]
+    node_labels:
+      ftp: ["true"]

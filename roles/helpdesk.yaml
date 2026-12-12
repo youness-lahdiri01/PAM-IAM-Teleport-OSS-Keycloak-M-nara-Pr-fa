@@ -1,0 +1,12 @@
+kind: role
+version: v7
+metadata:
+  name: helpdesk
+spec:
+  options:
+    desktop_clipboard: false
+    desktop_directory_sharing: false
+  allow:
+    windows_desktop_labels:
+      role: [windows]
+    windows_desktop_logins: ['{{internal.windows_logins}}']

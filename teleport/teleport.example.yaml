@@ -1,0 +1,37 @@
+# Stand-alone lab bastion, Teleport 18.9.2, config format v3.
+version: v3
+teleport:
+  nodename: bastion-lab
+  data_dir: /var/lib/teleport
+
+auth_service:
+  enabled: true
+  cluster_name: bastion.lab.example
+  listen_addr: 127.0.0.1:3025
+  proxy_listener_mode: multiplex
+  authentication:
+    type: local
+    second_factors: [otp]
+
+proxy_service:
+  enabled: true
+  web_listen_addr: 0.0.0.0:3080
+  public_addr: bastion.lab.example:3080
+  https_keypairs:
+    - cert_file: /etc/teleport/tls/proxy-chain.pem
+      key_file: /etc/teleport/tls/proxy-key.pem
+
+ssh_service:
+  enabled: false
+
+db_service:
+  enabled: true
+  databases:
+    - name: lab-postgres
+      protocol: postgres
+      uri: postgres.lab.example:5432
+      static_labels:
+        database: "true"
+      tls:
+        mode: verify-full
+        ca_cert_file: /etc/teleport/tls/postgres-server-ca.pem

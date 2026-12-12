@@ -1,0 +1,11 @@
+{
+  "realm": "pam-lab",
+  "displayName": "Privileged access lab",
+  "enabled": true,
+  "sslRequired": "all",
+  "registrationAllowed": false,
+  "bruteForceProtected": true,
+  "otpPolicyType": "totp",
+  "otpPolicyDigits": 6,
+  "otpPolicyPeriod": 30
+}

@@ -1,0 +1,9 @@
+kind: role
+version: v7
+metadata:
+  name: devops
+spec:
+  allow:
+    logins: [ubuntu]
+    node_labels:
+      platform: [linux]

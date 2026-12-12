@@ -1,0 +1,9 @@
+kind: role
+version: v7
+metadata:
+  name: web-admin
+spec:
+  allow:
+    logins: [webadmin]
+    node_labels:
+      apache: ["true"]

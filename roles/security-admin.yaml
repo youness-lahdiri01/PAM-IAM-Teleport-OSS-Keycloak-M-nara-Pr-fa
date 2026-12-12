@@ -1,0 +1,10 @@
+kind: role
+version: v7
+metadata:
+  name: security-admin
+  description: Read-only review of Teleport identities, roles, events and recorded sessions in the lab.
+spec:
+  allow:
+    rules:
+      - resources: [user, role, event, session]
+        verbs: [list, read]

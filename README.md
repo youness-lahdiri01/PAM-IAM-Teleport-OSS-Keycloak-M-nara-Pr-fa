@@ -4,14 +4,14 @@ Privileged Access Management (PAM) and Identity & Access Management (IAM) lab th
 
 Built as a graduation project (PFA, Cybersecurity engineering track) for **Ménara Préfa**, a Moroccan precast-concrete manufacturer.
 
-> Full write-up: `Rapport_PFA_LAHDIRI_PAM_Teleport_MenaraPrefa.pdf`
+The original deployment and results are documented in the [internship report](Rapport_PFA_LAHDIRI_PAM_Teleport_MenaraPrefa.pdf). The public configurations below are reconstructed teaching examples with synthetic identities and hosts. Use the [RBAC validation guide](docs/validation-rbac.md) to compare the report's observations with your own lab results.
 <img width="1536" height="1024" alt="ChatGPT Image Jul 26, 2026, 06_48_11 PM" src="https://github.com/user-attachments/assets/570eae20-a3e7-4300-8d89-3ed5d34c6867" />
 
 ## Why
 
 Before this project, admins reached production servers directly over SSH and RDP: shared accounts, static passwords that were never rotated, zero command auditing, and the LAN wide open. No individual accountability, no incident traceability.
 
-This project centralizes every privileged access behind [Teleport OSS](https://goteleport.com/) and layers [Keycloak](https://www.keycloak.org/) on top for federated identity — closing the four gaps below.
+In the documented lab, [Teleport](https://goteleport.com/) controls privileged sessions using local Teleport identities. [Keycloak](https://www.keycloak.org/) federates directory identities through LDAP. Mapping those identities to Teleport roles remains a separate integration step.
 
 | Before | After |
 |---|---|
@@ -23,7 +23,7 @@ This project centralizes every privileged access behind [Teleport OSS](https://g
 ## Architecture
 
 
-Administrators authenticate once against the **Teleport bastion** (`192.168.19.150`), which fronts Auth, Proxy, and Windows Desktop services. RBAC decides what each identity can reach; every session is recorded and shipped to Wazuh.
+In the original lab, administrators authenticate at the **Teleport bastion** (`192.168.19.150`), which fronts Auth, Proxy, and Windows Desktop services. RBAC decides what each identity can reach. Teleport stores session recordings, and Wazuh receives audit events.
 
 - **PostgreSQL access** is brokered through Teleport's `db_service` over mutual TLS — no static DB passwords, every query attributable to a Teleport identity.
 - **Windows access** goes through the Windows Desktop Service (WDS): a full RDP session rendered in-browser (HTML5), no RDP client, no port 3389 exposed on the LAN.
@@ -94,7 +94,7 @@ Six custom, service-scoped roles enforce least privilege; three Teleport built-i
 | `security-admin` | — | Cluster admin only — roles, users, tokens, sessions, audit events. No production resource access. |
 | `access`, `editor`, `auditor` | — | Teleport built-ins, attached to the global `admin` account |
 
-Security Administrator is deliberately walled off from Linux and Windows production resources — separation of duties between "who can touch the bastion" and "who can touch the servers."
+The table describes the historical lab. The public [security-admin example](roles/security-admin.yaml) grants read-only inspection of selected cluster resources. The [validation guide](docs/validation-rbac.md) describes the grants and boundaries of the example roles.
 
 ## Quick start
 
@@ -136,23 +136,14 @@ sudo teleport node configure --proxy=192.168.19.150:3080 --token=<TOKEN> \
 sudo systemctl restart teleport
 ```
 
-### 5. Define and load the RBAC roles
+### 5. Load the example RBAC roles in a fresh lab cluster
+
+The six role manifests are in [roles/](roles/). From the repository root, load them one at a time using an authenticated lab administrator session.
 
 ```bash
-# roles/db-admin.yaml
-kind: role
-version: v7
-metadata:
-  name: db-admin
-spec:
-  allow:
-    logins: [dbadmin]
-    node_labels:
-      database: ["true"]
-```
-
-```bash
-sudo tctl create -f roles/*.yaml
+for role_file in roles/*.yaml; do
+  sudo tctl create -f "$role_file" || exit 1
+done
 sudo tctl get roles --format=text
 ```
 
@@ -160,39 +151,16 @@ sudo tctl get roles --format=text
 
 ```bash
 sudo tctl users add devops1 --roles=devops --logins=ubuntu
-sudo tctl users add helpdesk1 --roles=helpdesk
+sudo tctl users add helpdesk1 --roles=helpdesk --windows-logins=labhelpdesk
 ```
 
 ### 7. Integrate PostgreSQL (mTLS, no static passwords)
 
-```bash
-# /etc/teleport.yaml — enable db_service
-db_service:
-  enabled: true
-  databases:
-  - name: menara-postgres-prod
-    protocol: postgres
-    uri: 192.168.19.155:5432
-    tls:
-      mode: verify-full          # not "insecure" — see Known limitations
-      ca_cert_file: /etc/teleport/menaraprefa-postgres-ca.pem
-
-# Connect
-tsh db login menara-postgres-prod --db-user=menara_admin --db-name=menara_prefa_db
-tsh db connect menara-postgres-prod
-```
+See the [Teleport configuration and prerequisites](teleport/README.md) for the synthetic PostgreSQL resource. The [db-admin role](roles/db-admin.yaml) limits database access by resource label, database name and user. PostgreSQL enforces the privileges of that database user.
 
 ### 8. Deploy Keycloak and federate Active Directory
 
-```bash
-docker run -d --name keycloak -p 8090:8080 \
-  -e KEYCLOAK_ADMIN=admin -e KEYCLOAK_ADMIN_PASSWORD=<change-me> \
-  quay.io/keycloak/keycloak:latest start-dev
-
-# In the Keycloak console: create realm `menara-prefa`,
-# add a User Federation provider of type LDAP pointing at
-# WIN-83QO4BET3NO.pfa-lab.local:636 (LDAPS)
-```
+Start with the [example realm and LDAPS setup notes](keycloak/README.md). The original project validated directory federation in Keycloak. Teleport uses its own local users in the public example.
 
 ### 9. Wire Wazuh SIEM to the bastion
 
@@ -202,14 +170,16 @@ sudo WAZUH_MANAGER='<manager-ip>' dpkg -i ./wazuh-agent.deb
 sudo systemctl enable --now wazuh-agent
 ```
 
-Custom rules correlate Teleport audit events (`db.session.start`, destructive shell commands) to trigger `tctl lock <user>` and an SMTP alert — see `wazuh/local_rules.xml` (not included in this repo; see report §6.4).
+The [public Wazuh rules](wazuh/local_rules.xml) classify successful and denied Teleport database sessions. Follow the [rule and forwarding tests](wazuh/README.md) with the [synthetic events](examples/teleport-db-events.jsonl). Account locking and email notification belong to the historical deployment described in report §6.4.
 
 ## Validation scenarios
+
+The following scenarios and metrics come from the original internship report. The [public RBAC validation guide](docs/validation-rbac.md) gives the expected results for the reconstructed examples.
 
 | Scenario | Test | Result |
 |---|---|---|
 | Stolen credentials | Correct password, missing/wrong TOTP | Login rejected at the MFA step |
-| Unauthorized command | Non-privileged account runs `useradd hacker` | Blocked — `useradd` binary outside a standard user's `PATH`; RBAC + OS least-privilege both hold |
+| OS command lookup | Non-privileged account tries to invoke `useradd` | The lookup failed with that user's `PATH`. A separate authorization check is needed to establish which privileges the OS grants. |
 | Accidental deletion | Admin deletes a production config file by mistake | Session replayed, destructive command identified, file restored from backup |
 
 ```bash
@@ -264,11 +234,13 @@ tsh ssh ubuntu@teleport-node   # as the locked user → explicit rejection
 ```
 .
 ├── README.md
-├── readme_assets/            # architecture & RBAC diagrams
-├── roles/                    # Teleport RBAC role definitions (YAML)
-├── teleport/                 # teleport.yaml, systemd units, TLS certs (gitignored)
-├── keycloak/                 # realm export, LDAP federation config
-└── wazuh/                    # local_rules.xml, ossec.conf snippets
+├── Rapport_PFA_LAHDIRI_PAM_Teleport_MenaraPrefa.pdf
+├── docs/                     # RBAC scenarios and historical evidence
+├── roles/                    # six example Teleport RBAC definitions
+├── teleport/                 # bastion/database service example and prerequisites
+├── keycloak/                 # example realm and directory federation notes
+├── examples/                 # synthetic Teleport database audit events
+└── wazuh/                    # example rules and Wazuh verification steps
 ```
 
 ## Author

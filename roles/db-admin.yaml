@@ -1,0 +1,13 @@
+kind: role
+version: v7
+metadata:
+  name: db-admin
+spec:
+  allow:
+    logins: [dbadmin]
+    node_labels:
+      database: ["true"]
+    db_labels:
+      database: ["true"]
+    db_users: [lab_reader]
+    db_names: [inventory_lab]
